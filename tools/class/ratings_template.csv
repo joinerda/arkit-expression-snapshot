@@ -1,0 +1,4 @@
+rater,stimulus,category,valence,intensity,naturalness,comment
+C1,S01,POS,2,3,4,
+C1,S02,NEU,0,2,3,eyes look sleepy
+C1,S03,NEG,-2,3,4,
