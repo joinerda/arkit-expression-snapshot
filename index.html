@@ -21,7 +21,7 @@
 
   <main>
     <section class="panel left">
-      <div class="card">
+      <div class="card" id="captureCard">
         <h2>Capture</h2>
         <div class="video-wrap" id="videoWrap">
           <video id="video" playsinline muted></video>
@@ -41,13 +41,17 @@
       <div class="card grow">
         <h2>Snapshots <span class="count" id="snapCount">0</span></h2>
         <ul id="snapList" class="snap-list"></ul>
-        <div class="row">
+        <div class="row edit-only">
           <button id="dupBtn" disabled>Duplicate</button>
           <button id="delBtn" class="danger" disabled>Delete</button>
         </div>
+        <div class="row">
+          <button id="shuffleBtn" disabled title="Put the snapshots in a random order (download afterwards to keep it)">Shuffle order</button>
+          <button id="presentBtn" class="primary" disabled title="Show faces as Face 1, 2, ... with comments, categories, labels and values hidden">Present</button>
+        </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="sessionCard">
         <h2>Session</h2>
         <div class="row">
           <button id="downloadBtn" class="primary" disabled>Download JSON</button>
@@ -73,21 +77,37 @@
       </div>
       <div id="viewer" class="viewer">
         <div id="loading" class="loading">Loading avatar… <span id="loadPct"></span></div>
+        <div id="presentBanner" class="present-banner"></div>
         <div id="refBanner" class="ref-banner" hidden>Showing artist reference (not part of the exported values)</div>
       </div>
     </section>
 
     <section class="panel right">
-      <div class="card">
+      <div class="card present-note" id="presentNote">
+        <h2>Presenting</h2>
+        <p>Comments, intended categories, labels and slider values are hidden. Faces are numbered in the current order.</p>
+        <p>Use <b>← →</b> (or ↑ ↓) or click a face to move between them.</p>
+        <p class="hint" id="presentSaveHint"></p>
+        <button id="exitPresentBtn">Exit presenting</button>
+      </div>
+      <div class="card edit-only">
         <h2>Selected snapshot</h2>
         <div id="noSelection" class="hint">Capture or select a snapshot to edit its values.</div>
         <div id="detail" hidden>
           <label class="field">Label <input id="labelInput" type="text" maxlength="80"></label>
-          <label class="field">Notes <textarea id="notesInput" rows="2" maxlength="500"></textarea></label>
+          <label class="field">Intended category
+            <select id="categorySelect">
+              <option value="">— not set —</option>
+              <option value="POS">Positive</option>
+              <option value="NEU">Neutral</option>
+              <option value="NEG">Negative</option>
+            </select>
+          </label>
+          <label class="field">Comments <textarea id="notesInput" rows="3" maxlength="1000" placeholder="Intent, context, action units used… (hidden when presenting)"></textarea></label>
           <div class="meta" id="metaLine"></div>
         </div>
       </div>
-      <div class="card grow" id="sliderCard">
+      <div class="card grow edit-only" id="sliderCard">
         <div class="slider-tools">
           <input id="filterInput" type="search" placeholder="Filter channels…">
           <label class="check" title="Moving a Left slider also moves its Right partner (and vice versa)"><input type="checkbox" id="linkChk"> Link L/R</label>

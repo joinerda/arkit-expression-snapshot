@@ -13,7 +13,9 @@ const state = {
   selectedId: null,
   dirty: false,
   busy: false,
+  present: false,
 };
+const CAT_NAMES = { POS: 'Positive', NEU: 'Neutral', NEG: 'Negative' };
 const capture = new SnapshotCapture();
 let avatar;
 const sliderRows = new Map(); // channel -> {row, range, num, det}
@@ -112,11 +114,18 @@ function makeListItem(e) {
   return li;
 }
 function fillListItem(e, name, badge, sub) {
+  if (state.present) {
+    name.textContent = `Face ${state.session.expressions.indexOf(e) + 1}`;
+    badge.textContent = ''; sub.textContent = '';
+    return;
+  }
   name.textContent = e.label || '(unnamed)';
   const edited = isEdited(e);
   badge.textContent = e.detected ? (edited ? 'edited' : 'detected') : e.source === 'manual' ? 'manual' : 'imported';
   badge.classList.toggle('edited', edited);
-  sub.textContent = fmtTime(e.createdUtc);
+  sub.innerHTML = '';
+  if (e.category) { const t = document.createElement('span'); t.className = `cat-tag cat-${e.category}`; t.textContent = CAT_NAMES[e.category]; sub.append(t, ' · '); }
+  sub.append(fmtTime(e.createdUtc));
 }
 function renderListItem(e) {
   const li = $('snapList').querySelector(`li[data-id="${CSS.escape(e.id)}"]`);
@@ -130,8 +139,9 @@ function select(id) {
   const e = selected();
   $('detail').hidden = !e; $('noSelection').hidden = !!e;
   $('sliders').classList.toggle('disabled', !e);
+  $('presentBanner').textContent = e ? `Face ${state.session.expressions.indexOf(e) + 1} of ${state.session.expressions.length}` : '';
   if (e) {
-    $('labelInput').value = e.label; $('notesInput').value = e.notes || '';
+    $('labelInput').value = e.label; $('notesInput').value = e.notes || ''; $('categorySelect').value = e.category || '';
     const head = e.head ? `head yaw ${e.head.yaw.toFixed(1)}°, pitch ${e.head.pitch.toFixed(1)}°, roll ${e.head.roll.toFixed(1)}°` : 'no head pose';
     $('metaLine').textContent = `Source: ${e.source} · created ${fmtTime(e.createdUtc)} · ${head}`;
     avatar?.setValues(e.values);
@@ -147,9 +157,43 @@ function updateButtons() {
   const e = selected();
   $('dupBtn').disabled = !e; $('delBtn').disabled = !e;
   $('resetDetectedBtn').disabled = !e?.detected; $('zeroBtn').disabled = !e;
-  $('downloadBtn').disabled = state.session.expressions.length === 0;
+  const n = state.session.expressions.length;
+  $('downloadBtn').disabled = n === 0;
+  $('shuffleBtn').disabled = n < 2 || state.present;
+  $('presentBtn').disabled = n === 0;
+  $('presentBtn').textContent = state.present ? 'Exit presenting' : 'Present';
   $('captureBtn').disabled = !capture.cameraOn || state.busy;
   $('cameraBtn').textContent = capture.cameraOn ? 'Stop camera' : 'Start camera';
+}
+
+function shuffleOrder() {
+  const list = state.session.expressions;
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  markDirty(); renderList(); select(list[0]?.id ?? null);
+  setStatus('Order shuffled. Download JSON now to keep this order: when presenting, faces are numbered 1, 2, ... in this order.', 'warn');
+}
+
+function setPresent(on) {
+  state.present = on;
+  document.body.classList.toggle('presenting', on);
+  if (on) {
+    if ($('refSelect').value) { $('refSelect').value = ''; $('refSelect').dispatchEvent(new Event('change')); }
+    if (capture.cameraOn) { capture.stopCamera($('video')); $('videoPlaceholder').hidden = false; }
+    $('presentSaveHint').textContent = state.dirty
+      ? 'Note: this order has not been downloaded yet. Download first so the Face numbers match your saved file.'
+      : 'This order matches your last downloaded file.';
+    if (!selected()) state.selectedId = state.session.expressions[0]?.id ?? null;
+  }
+  renderList(); select(state.selectedId);
+  if (!on) setStatus('Presentation ended.');
+}
+
+function step(delta) {
+  const list = state.session.expressions; if (!list.length) return;
+  const i = list.findIndex((e) => e.id === state.selectedId);
+  const j = Math.min(list.length - 1, Math.max(0, (i < 0 ? 0 : i + delta)));
+  select(list[j].id);
+  $('snapList').children[j]?.scrollIntoView({ block: 'nearest' });
 }
 
 function addExpression(e) {
@@ -188,7 +232,7 @@ async function countdownCapture() {
     capture.stopCamera($('video')); $('videoPlaceholder').hidden = false;
     const t = nowIso();
     const label = $('nextLabel').value.trim() || nextDefaultLabel();
-    addExpression({ id: newId(), label, notes: '', source: 'webcam', createdUtc: t, modifiedUtc: t,
+    addExpression({ id: newId(), label, notes: '', category: null, source: 'webcam', createdUtc: t, modifiedUtc: t,
       values: { ...result.values }, detected: { ...result.values }, head: result.head });
     $('nextLabel').value = '';
     setStatus('Captured. The camera is off and the frame was discarded. Adjust the sliders, or start the camera again for another snapshot.', 'ok');
@@ -239,7 +283,7 @@ function wire() {
   $('captureBtn').addEventListener('click', countdownCapture);
   $('blankBtn').addEventListener('click', () => {
     const t = nowIso();
-    addExpression({ id: newId(), label: $('nextLabel').value.trim() || nextDefaultLabel(), notes: '', source: 'manual',
+    addExpression({ id: newId(), label: $('nextLabel').value.trim() || nextDefaultLabel(), notes: '', category: null, source: 'manual',
       createdUtc: t, modifiedUtc: t, values: zeroValues(), detected: null, head: null });
     $('nextLabel').value = '';
   });
@@ -254,6 +298,17 @@ function wire() {
   });
   $('labelInput').addEventListener('input', () => { const e = selected(); if (!e) return; e.label = $('labelInput').value; e.modifiedUtc = nowIso(); markDirty(); renderListItem(e); });
   $('notesInput').addEventListener('input', () => { const e = selected(); if (!e) return; e.notes = $('notesInput').value; e.modifiedUtc = nowIso(); markDirty(); });
+  $('categorySelect').addEventListener('change', () => { const e = selected(); if (!e) return; e.category = $('categorySelect').value || null; e.modifiedUtc = nowIso(); markDirty(); renderListItem(e); });
+  $('shuffleBtn').addEventListener('click', shuffleOrder);
+  $('presentBtn').addEventListener('click', () => setPresent(!state.present));
+  $('exitPresentBtn').addEventListener('click', () => setPresent(false));
+  window.addEventListener('keydown', (ev) => {
+    const tag = (ev.target?.tagName || '').toLowerCase();
+    if (['input', 'textarea', 'select'].includes(tag) || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') { ev.preventDefault(); step(1); }
+    else if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') { ev.preventDefault(); step(-1); }
+    else if (ev.key === 'Escape' && state.present) setPresent(false);
+  });
   $('resetDetectedBtn').addEventListener('click', () => { const e = selected(); if (!e?.detected) return; e.values = { ...e.detected }; e.modifiedUtc = nowIso(); markDirty(); select(e.id); renderListItem(e); });
   $('zeroBtn').addEventListener('click', () => { const e = selected(); if (!e) return; e.values = zeroValues(); e.modifiedUtc = nowIso(); markDirty(); select(e.id); renderListItem(e); });
   $('filterInput').addEventListener('input', applyFilter);
@@ -288,7 +343,7 @@ async function main() {
     for (const n of info.references) { const o = document.createElement('option'); o.value = n; o.textContent = n; $('refSelect').appendChild(o); }
     if (info.mapped < CHANNELS.length) setStatus(`Avatar has ${info.mapped}/52 ARKit shapes.`, 'warn');
     select(state.selectedId);
-    window.__app = { state, avatar, capture, info, select, setChannel, loadFile, buildSessionJSON: () => buildSessionJSON(state.session), addExpression };
+    window.__app = { state, avatar, capture, info, select, setChannel, loadFile, buildSessionJSON: () => buildSessionJSON(state.session), addExpression, setPresent, shuffleOrder };
   } catch (err) {
     console.error(err); $('loading').textContent = `Avatar failed to load: ${err.message}`;
   }

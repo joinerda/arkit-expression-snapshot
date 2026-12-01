@@ -91,3 +91,15 @@ textarea { resize: vertical; }
 .ch .det { height: 12px; top: -3px; }
 .ch input[type=number].extended { color: var(--warn); border-color: #7a5a1f; }
 .range-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin: 2px 0 0 calc(128px + 6px); width: calc(100% - 128px - 6px - 58px - 6px); }
+
+/* ---- presentation mode ---- */
+.present-note, .present-banner { display: none; }
+body.presenting .present-note { display: flex; }
+body.presenting .edit-only, body.presenting #captureCard, body.presenting #sessionCard, body.presenting .toolbar .ref { display: none !important; }
+body.presenting .present-banner { display: block; position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2;
+  background: rgba(20, 24, 32, .85); color: #fff; font-size: 22px; font-weight: 600; padding: 6px 18px; border-radius: 18px; }
+body.presenting .snap-list li .badge, body.presenting .snap-list li .sub { display: none; }
+body.presenting .snap-list li .name { font-weight: 600; }
+.present-note p { margin: 0; line-height: 1.45; }
+.cat-tag { font-weight: 600; }
+.cat-POS { color: #3fb68b; } .cat-NEU { color: #9aa1ad; } .cat-NEG { color: #e5534b; }

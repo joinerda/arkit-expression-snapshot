@@ -27,7 +27,11 @@ download the session as JSON. You can load the JSON later to keep working.
 3. Select any earlier snapshot to view and edit it. Use **Duplicate** to make variants and **New blank snapshot**
    to build an expression by hand.
 4. **Download JSON** when done. **Load JSON…** (or drag-and-drop) restores a session to continue editing.
-5. **Reference** shows the rig's artist-made FACS sculpts (e.g. AU04 Brow Lowerer) for comparison. It only changes
+5. **Intended category** (Positive / Neutral / Negative) and **Comments** are separate from the label. **Shuffle order**
+   randomises the list. **Present** shows the faces as *Face 1, 2, …* with labels, categories, comments and slider
+   values hidden; use the arrow keys to step through and Esc to exit. Download after shuffling so the saved file
+   matches the Face numbers.
+6. **Reference** shows the rig's artist-made FACS sculpts (e.g. AU04 Brow Lowerer) for comparison. It only changes
    the view; the reference is never exported.
 
 File format: [`docs/session-format.md`](docs/session-format.md).

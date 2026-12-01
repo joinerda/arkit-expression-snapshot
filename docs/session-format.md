@@ -19,7 +19,8 @@ See `example-session.json` for a real file produced by the test suite.
     {
       "id": "mx41p96h-1-3nsg",           // stable within the file; kept across upload/download
       "label": "warm smile",
-      "notes": "",
+      "category": "POS",                 // intended category: POS | NEU | NEG | null (not set)
+      "notes": "",                       // free-text comments (shown as "Comments" in the tool)
       "source": "webcam",                // webcam | manual | imported | facetake-import
       "createdUtc": "...", "modifiedUtc": "...",
       "values":   { "browDownLeft": 0.7, "...": 0.0 },   // FINAL values after slider edits: use these
@@ -46,6 +47,14 @@ See `example-session.json` for a real file produced by the test suite.
   which appears on the right of an unmirrored photo.
 * `detected` holds what MediaPipe Face Landmarker reported for the single captured frame. `values` starts as a copy
   and is what the user tuned. Comparing the two shows how much each expression was hand-edited.
+
+## Order, category and comments
+
+* The order of `expressions` is the order in the tool's list. **Shuffle order** randomises it. In **Present** mode the
+  faces are shown as *Face 1, Face 2, …* in this order, so Face k is the k-th entry of a file downloaded after the
+  shuffle.
+* `category` is the creator's intended category, and `notes` holds their comments. Both are hidden in Present mode,
+  along with labels and slider values. Both fields are optional; older files without `category` load as "not set".
 
 ## Head pose
 

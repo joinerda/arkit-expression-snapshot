@@ -106,7 +106,8 @@ export function buildSessionJSON(session) {
     expressions: session.expressions.map((e) => ({
       id: e.id,
       label: e.label,
-      notes: e.notes || '',
+      category: e.category || null,     // intended category: POS | NEU | NEG | null
+      notes: e.notes || '',             // free-text comments
       source: e.source,
       createdUtc: e.createdUtc,
       modifiedUtc: e.modifiedUtc,
@@ -116,6 +117,14 @@ export function buildSessionJSON(session) {
     })),
   };
   return JSON.stringify(doc, null, 2);
+}
+
+const CATEGORY_ALIASES = { POS: 'POS', POSITIVE: 'POS', NEU: 'NEU', NEUTRAL: 'NEU', NEG: 'NEG', NEGATIVE: 'NEG' };
+function normalizeCategory(raw, warnings, where) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const c = CATEGORY_ALIASES[String(raw).trim().toUpperCase()];
+  if (!c) warnings.push(`${where}: unknown category "${raw}" ignored.`);
+  return c || null;
 }
 
 let idCounter = 0;
@@ -144,7 +153,7 @@ export function parseSessionJSON(text) {
       const head = hp && ['pitch', 'yaw', 'roll'].every((k) => Number.isFinite(Number(hp[k])))
         ? { yaw: Number(hp.yaw), pitch: Number(hp.pitch), roll: Number(hp.roll) } : null;
       return {
-        id, label: String(e.label ?? `Expression ${i + 1}`), notes: String(e.notes ?? ''),
+        id, label: String(e.label ?? `Expression ${i + 1}`), notes: String(e.notes ?? ''), category: normalizeCategory(e.category, warnings, where),
         source: String(e.source ?? 'imported'),
         createdUtc: e.createdUtc || now, modifiedUtc: e.modifiedUtc || e.createdUtc || now,
         values: normalizeValues(e.values, warnings, where),
@@ -161,7 +170,7 @@ export function parseSessionJSON(text) {
       doc.channels.forEach((c, k) => { obj[c] = f.weights?.[k] ?? 0; });
       const where = `frame ${i + 1}`;
       return {
-        id: newId(), label: doc.frames.length > 1 ? `${doc.label || 'FaceTake'} #${i + 1}` : (doc.label || 'FaceTake'),
+        id: newId(), category: null, label: doc.frames.length > 1 ? `${doc.label || 'FaceTake'} #${i + 1}` : (doc.label || 'FaceTake'),
         notes: 'Imported from FacialTest snapshot (head pose not imported: different axis convention)',
         source: 'facetake-import', createdUtc: doc.createdUtc || now, modifiedUtc: now,
         values: normalizeValues(obj, warnings, where), detected: null, head: null,
