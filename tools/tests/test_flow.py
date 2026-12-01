@@ -58,7 +58,7 @@ with sync_playwright() as p:
     pg.click('#downloadBtn'); dl = pg.evaluate('async () => { const d = window.__downloads.at(-1); return { name: d.name, text: await d.blob.text() }; }')
     doc = json.loads(dl['text']); open('work/session1.json', 'w').write(dl['text'])
     ok('download file name', dl['name'].startswith('arkit-expressions-') and dl['name'].endswith('.json'), dl['name'])
-    ok('download schema', doc['format'] == 'arkit-expression-session' and doc['formatVersion'] == 1 and len(doc['channelOrder']) == 52 and len(doc['expressions']) == 2)
+    ok('download schema', doc['format'] == 'arkit-expression-session' and doc['formatVersion'] == 2 and doc['valueRange'] == [-1, 2] and len(doc['channelOrder']) == 52 and len(doc['expressions']) == 2)
     ok('each expression has 52 values', all(len(x['values']) == 52 for x in doc['expressions']))
     ok('no image data in JSON', 'data:image' not in dl['text'] and len(dl['text']) < 30000, f'{len(dl["text"])} bytes')
     # --- new session then upload round trip ---
@@ -74,10 +74,10 @@ with sync_playwright() as p:
     # --- bad files ---
     open('work/bad.json', 'w').write('{not json'); pg.set_input_files('#fileInput', 'work/bad.json'); pg.wait_for_timeout(300)
     ok('invalid JSON rejected, session kept', 'Could not load' in pg.evaluate('document.getElementById("status").textContent') and pg.evaluate('window.__app.state.session.expressions.length') == 2)
-    weird = json.loads(dl['text']); weird['expressions'][0]['values']['fooBar'] = 0.5; weird['expressions'][0]['values']['jawOpen'] = 1.7
+    weird = json.loads(dl['text']); weird['expressions'][0]['values']['fooBar'] = 0.5; weird['expressions'][0]['values']['jawOpen'] = 2.7
     open('work/weird.json', 'w').write(json.dumps(weird)); pg.set_input_files('#fileInput', 'work/weird.json'); pg.wait_for_timeout(300)
     s = pg.evaluate('document.getElementById("status").textContent'); v = pg.evaluate('window.__app.state.session.expressions[0].values')
-    ok('unknown channel + out-of-range value reported and clamped', 'fooBar' in s and 'clamped' in s and v['jawOpen'] == 1 and 'fooBar' not in v)
+    ok('unknown channel + out-of-range value reported and clamped', 'fooBar' in s and 'clamped' in s and v['jawOpen'] == 2 and 'fooBar' not in v)
     ok('no replace prompt when session already downloaded', not any('Replace' in m for m in dialogs), str(dialogs[:3]))
     ft = {'version':1,'label':'from FacialTest','channels':doc['channelOrder'],'frames':[{'time':0,'weights':[0.5]*52,'present':[True]*52,'hasHead':False,'headEuler':[0,0,0]}]}
     open('work/facetake.json','w').write(json.dumps(ft)); pg.set_input_files('#fileInput', 'work/facetake.json'); pg.wait_for_timeout(300)

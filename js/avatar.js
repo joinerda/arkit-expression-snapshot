@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CHANNELS } from './channels.js';
+import { CHANNELS, clampValue } from './channels.js';
 
 const ARKIT = new Set(CHANNELS);
 const D2R = Math.PI / 180;
@@ -141,7 +141,7 @@ export class AvatarView {
   apply() {
     const showRef = !!this.reference;
     for (const [name, list] of this.bindings) {
-      const v = showRef ? 0 : Math.min(1, Math.max(0, this.values[name] ?? 0));
+      const v = showRef ? 0 : clampValue(this.values[name] ?? 0); // linear: 2 = double the sculpt, -1 = reversed
       for (const b of list) b.mesh.morphTargetInfluences[b.index] = v;
     }
     if (this.refBindings) for (const [name, list] of this.refBindings) {

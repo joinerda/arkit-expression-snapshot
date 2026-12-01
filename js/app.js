@@ -1,4 +1,6 @@
-import { CHANNELS, GROUPS, mirrorOf, zeroValues, clamp01, roundValue, newId, buildSessionJSON, parseSessionJSON } from './channels.js';
+import { CHANNELS, GROUPS, mirrorOf, zeroValues, clampValue, VALUE_MIN, VALUE_MAX, roundValue, newId, buildSessionJSON, parseSessionJSON } from './channels.js';
+const SPAN = VALUE_MAX - VALUE_MIN;
+const trackPos = (v) => `calc(7px + ${(v - VALUE_MIN) / SPAN} * (100% - 14px))`;
 import { AvatarView } from './avatar.js';
 import { SnapshotCapture } from './capture.js';
 
@@ -37,11 +39,11 @@ function buildSliders() {
       const row = document.createElement('div'); row.className = 'ch'; row.dataset.channel = c; row.dataset.group = g.name;
       const label = document.createElement('label'); label.textContent = c; label.title = `${c} — double-click to reset to detected value`;
       const track = document.createElement('div'); track.className = 'track';
-      const range = document.createElement('input'); range.type = 'range'; range.min = 0; range.max = 1; range.step = 0.01; range.value = 0;
+      const range = document.createElement('input'); range.type = 'range'; range.min = VALUE_MIN; range.max = VALUE_MAX; range.step = 0.01; range.value = 0;
       range.setAttribute('aria-label', c);
       const det = document.createElement('div'); det.className = 'det'; det.hidden = true; det.title = 'Detected value';
       track.append(range, det);
-      const num = document.createElement('input'); num.type = 'number'; num.min = 0; num.max = 1; num.step = 0.01; num.value = '0';
+      const num = document.createElement('input'); num.type = 'number'; num.min = VALUE_MIN; num.max = VALUE_MAX; num.step = 0.01; num.value = '0';
       num.setAttribute('aria-label', `${c} value`);
       row.append(label, track, num);
       host.appendChild(row);
@@ -55,7 +57,7 @@ function buildSliders() {
 
 function setChannel(c, v, { link = true } = {}) {
   const e = selected(); if (!e) return;
-  v = Number.isFinite(v) ? roundValue(clamp01(v)) : 0;
+  v = Number.isFinite(v) ? roundValue(clampValue(v)) : 0;
   e.values[c] = v;
   const partner = mirrorOf(c);
   if (link && partner && $('linkChk').checked) e.values[partner] = v;
@@ -75,7 +77,8 @@ function refreshSliderValues(only = CHANNELS) {
     if (document.activeElement !== r.num) r.num.value = v.toFixed(2);
     const d = e?.detected ? e.detected[c] : null;
     r.det.hidden = d === null || d === undefined;
-    if (!r.det.hidden) r.det.style.left = `calc(8px + ${d} * (100% - 16px))`;
+    if (!r.det.hidden) r.det.style.left = trackPos(d);
+    r.num.classList.toggle('extended', v < 0 || v > 1);
     r.row.classList.toggle('changed', d !== null && d !== undefined && Math.abs(v - d) > 1e-4);
   }
 }

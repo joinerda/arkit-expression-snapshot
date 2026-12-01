@@ -82,3 +82,12 @@ textarea { resize: vertical; }
 .toolbar button { white-space: nowrap; }
 #refSelect { max-width: 160px; }
 @media (max-width: 1360px) { main { grid-template-columns: 270px 1fr 330px; } .ch { grid-template-columns: 118px 1fr 54px; } }
+/* Track: grey outside the standard ARKit 0-1 band (which sits at 1/3..2/3 of the -1..2 range). */
+.ch input[type=range] { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 3px; outline: none;
+  background: linear-gradient(to right, #3a3f4c 0 calc(7px + (100% - 14px) / 3), #3d6ad6 calc(7px + (100% - 14px) / 3) calc(7px + 2 * (100% - 14px) / 3), #3a3f4c calc(7px + 2 * (100% - 14px) / 3)); }
+.ch input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #e6e8ec; border: 2px solid #4f8cff; cursor: pointer; }
+.ch input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #e6e8ec; border: 2px solid #4f8cff; cursor: pointer; }
+.ch input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(79,140,255,.45); }
+.ch .det { height: 12px; top: -3px; }
+.ch input[type=number].extended { color: var(--warn); border-color: #7a5a1f; }
+.range-legend { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin: 2px 0 0 calc(128px + 6px); width: calc(100% - 128px - 6px - 58px - 6px); }

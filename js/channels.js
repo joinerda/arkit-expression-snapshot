@@ -47,10 +47,14 @@ export function swapSides(values) {
 }
 
 export const FORMAT = 'arkit-expression-session';
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
+// Edited values may leave the standard ARKit 0-1 range: <0 reverses a shape, >1 exaggerates it.
+export const VALUE_MIN = -1;
+export const VALUE_MAX = 2;
 const DECIMALS = 4;
 
 export const clamp01 = (v) => Math.min(1, Math.max(0, v));
+export const clampValue = (v) => Math.min(VALUE_MAX, Math.max(VALUE_MIN, v));
 const round = (v) => Math.round(v * 10 ** DECIMALS) / 10 ** DECIMALS;
 export const roundValue = round;
 
@@ -75,12 +79,12 @@ export function normalizeValues(src, warnings, where) {
 function fix(raw, warnings, where) {
   const v = Number(raw);
   if (raw === null || raw === undefined || !Number.isFinite(v)) { warnings.push(`${where}: missing or not a number, set to 0.`); return 0; }
-  if (v < 0 || v > 1) warnings.push(`${where}: ${v} clamped to 0-1.`);
-  return round(clamp01(v));
+  if (v < VALUE_MIN || v > VALUE_MAX) warnings.push(`${where}: ${v} clamped to ${VALUE_MIN}..${VALUE_MAX}.`);
+  return round(clampValue(v));
 }
 
 function valuesOut(v) {
-  const o = {}; for (const c of CHANNELS) o[c] = round(clamp01(v[c] ?? 0)); return o;
+  const o = {}; for (const c of CHANNELS) o[c] = round(clampValue(v[c] ?? 0)); return o;
 }
 
 export const HEAD_POSE_CONVENTION =
@@ -96,7 +100,8 @@ export function buildSessionJSON(session) {
     sessionCreatedUtc: session.createdUtc,
     savedUtc: new Date().toISOString(),
     channelOrder: CHANNELS,
-    valueRange: [0, 1],
+    valueRange: [VALUE_MIN, VALUE_MAX],
+    standardRange: [0, 1],
     headPoseConvention: HEAD_POSE_CONVENTION,
     expressions: session.expressions.map((e) => ({
       id: e.id,

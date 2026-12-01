@@ -20,8 +20,9 @@ download the session as JSON. You can load the JSON later to keep working.
 
 1. **Start camera** (allow access) → hold the expression → **Capture (3 s)**. The snapshot appears in the list with
    the detected values, and the camera turns off.
-2. Adjust the 52 sliders, which are grouped by face region. A green tick marks the detected value; double-click a
-   channel name to return to it. **Link L/R** moves symmetric pairs together (it never links jawLeft/Right,
+2. Adjust the 52 sliders, which are grouped by face region. Each runs from **−1 to 2**: the blue band is the standard
+   ARKit 0–1, values above 1 exaggerate a shape and values below 0 reverse it, and orange numbers are outside 0–1.
+   A green tick marks the detected value; double-click a channel name to return to it. **Link L/R** moves symmetric pairs together (it never links jawLeft/Right,
    mouthLeft/Right or gaze).
 3. Select any earlier snapshot to view and edit it. Use **Duplicate** to make variants and **New blank snapshot**
    to build an expression by hand.
