@@ -1,0 +1,104 @@
+<!doctype html><script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { TGALoader } from 'three/addons/loaders/TGALoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { CHANNELS } from './channels.js';
+const log = []; window.__log = log;
+try {
+const mgr = new THREE.LoadingManager();
+mgr.setURLModifier((u) => /\.tga$/i.test(u) ? 'rocketbox/gh/' + u.split(/[\\/]/).pop() : u);
+mgr.addHandler(/\.tga$/i, new TGALoader(mgr));
+const fbx = await new FBXLoader(mgr).loadAsync('rocketbox/Female_Adult_02_facial.fbx');
+let mesh; fbx.traverse((o) => { if (o.isSkinnedMesh) mesh = o; });
+const g = mesh.geometry;
+
+// ---- morph selection + canonical names ----
+const REFS = ['AU_01_InnerBrowRaiser','AU_02_OuterBrowRaiser','AU_04_BrowLowerer','AU_05_UpperLidRaiser','AU_06_CheekRaiser','AU_07_LidTightener',
+  'AU_09_NoseWrinkler','AU_10_UpperLipRaiser','AU_12_LipCornerPuller','AU_14_Dimpler','AU_15_LipCornerDepressor','AU_16_LowerLipDepressor',
+  'AU_17_ChinRaiser','AU_20_LipStretcher','AU_23_LipTightener','AU_24_LipPressor'];
+const lower = new Map(CHANNELS.map((c) => [c.toLowerCase(), c]));
+const src = {};
+for (const [name, i] of Object.entries(mesh.morphTargetDictionary)) {
+  let n = name.split(/[.:]/).pop();
+  const ak = n.match(/^AK_\d\d_(.+)$/);
+  if (ak) { const c = lower.get(ak[1].toLowerCase()); if (c) { if (src[c] !== undefined) throw new Error('duplicate ' + c); src[c] = i; continue; } }
+  if (REFS.includes(n)) src[n.replace(/^AU_(\d\d)_/, 'FACS AU$1 ')] = i;
+}
+const missing = CHANNELS.filter((c) => src[c] === undefined); if (missing.length) throw new Error('missing ARKit: ' + missing);
+const keep = [...CHANNELS, ...Object.keys(src).filter((k) => !CHANNELS.includes(k))];
+log.push(`kept ${keep.length} morphs (${keep.length - 52} references)`);
+
+// ---- morph normal deltas from welded topology ----
+const pos = g.attributes.position, nrm = g.attributes.normal, N = pos.count;
+const key = new Map(), weld = new Int32Array(N); let W = 0;
+for (let i = 0; i < N; i++) { const k = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`; if (!key.has(k)) key.set(k, W++); weld[i] = key.get(k); }
+const index = g.index ? g.index.array : Array.from({ length: N }, (_, i) => i);
+function weldedNormals(P) { // P: Float32Array N*3 of positions
+  const acc = new Float64Array(W * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let f = 0; f < index.length; f += 3) {
+    const i0 = index[f], i1 = index[f + 1], i2 = index[f + 2];
+    a.fromArray(P, i0 * 3); b.fromArray(P, i1 * 3); c.fromArray(P, i2 * 3);
+    const n = c.sub(b).cross(a.sub(b)); // area-weighted, same winding as three's computeVertexNormals
+    for (const i of [i0, i1, i2]) { const w = weld[i] * 3; acc[w] += n.x; acc[w + 1] += n.y; acc[w + 2] += n.z; }
+  }
+  for (let w = 0; w < W; w++) { const l = Math.hypot(acc[3*w], acc[3*w+1], acc[3*w+2]) || 1; acc[3*w] /= l; acc[3*w+1] /= l; acc[3*w+2] /= l; }
+  return acc;
+}
+const base = new Float32Array(pos.array.length); for (let i = 0; i < N; i++) { base[3*i] = pos.getX(i); base[3*i+1] = pos.getY(i); base[3*i+2] = pos.getZ(i); }
+const nBase = weldedNormals(base);
+// sanity: computed base normals agree with authored ones
+let agree = 0; for (let i = 0; i < N; i++) { const w = weld[i]*3; if (nBase[w]*nrm.getX(i) + nBase[w+1]*nrm.getY(i) + nBase[w+2]*nrm.getZ(i) > 0.7) agree++; }
+log.push(`computed vs authored normal agreement ${(100*agree/N).toFixed(1)}%`);
+const newPos = [], newNrm = [], dict = {};
+keep.forEach((name, t) => {
+  const d = g.morphAttributes.position[src[name]];
+  const P = new Float32Array(base); for (let i = 0; i < N; i++) { P[3*i] += d.getX(i); P[3*i+1] += d.getY(i); P[3*i+2] += d.getZ(i); }
+  const nDef = weldedNormals(P);
+  const dn = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { if (!d.getX(i) && !d.getY(i) && !d.getZ(i)) {} const w = weld[i]*3; for (let k = 0; k < 3; k++) { const v = nDef[w+k] - nBase[w+k]; dn[3*i+k] = Math.abs(v) < 1e-4 ? 0 : v; } }
+  const pa = new THREE.Float32BufferAttribute(new Float32Array(d.array.length), 3);
+  for (let i = 0; i < N; i++) pa.setXYZ(i, d.getX(i), d.getY(i), d.getZ(i));
+  newPos.push(pa); newNrm.push(new THREE.Float32BufferAttribute(dn, 3)); dict[name] = t;
+});
+g.morphAttributes.position = newPos; g.morphAttributes.normal = newNrm; g.morphTargetsRelative = true;
+mesh.morphTargetDictionary = dict; mesh.morphTargetInfluences = new Array(keep.length).fill(0);
+
+// ---- materials (textures attached later in Node) ----
+const old = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+mesh.material = old.map((m) => {
+  const kind = /opacity/i.test(m.name) ? 'opacity' : /head/i.test(m.name) ? 'head' : 'body';
+  const s = new THREE.MeshStandardMaterial({ name: kind, roughness: 0.65, metalness: 0, side: kind === 'opacity' ? THREE.DoubleSide : THREE.FrontSide });
+  if (kind === 'opacity') { s.transparent = false; s.alphaTest = 0.35; }
+  return s;
+});
+log.push('materials ' + old.map((m) => m.name).join(','));
+
+// ---- scale to metres, pose arms down, report facing ----
+fbx.scale.setScalar(0.01); fbx.updateMatrixWorld(true);
+const bones = mesh.skeleton.bones; const byName = (n) => bones.find((b) => b.name === n);
+const head = byName('Bip01_Head'); const hp = head.getWorldPosition(new THREE.Vector3());
+// facing: average position of strongly-moved jawOpen verts (chin/mouth) relative to head
+const jd = g.morphAttributes.position[dict.jawOpen]; const mouth = new THREE.Vector3(); let cnt = 0; const v = new THREE.Vector3();
+for (let i = 0; i < N; i++) if (Math.hypot(jd.getX(i), jd.getY(i), jd.getZ(i)) > 0.3) { mesh.getVertexPosition(i, v); mesh.localToWorld(v); mouth.add(v); cnt++; }
+mouth.divideScalar(cnt); log.push(`head ${hp.toArray().map(x=>x.toFixed(3))} mouth ${mouth.toArray().map(x=>x.toFixed(3))} (n=${cnt})`);
+const facingZ = Math.sign(mouth.z - hp.z); log.push('faces ' + (facingZ > 0 ? '+Z' : '-Z'));
+if (facingZ < 0) { fbx.rotation.y = Math.PI; fbx.updateMatrixWorld(true); }
+for (const side of ['L', 'R']) {
+  const b = byName(`Bip01_${side}_UpperArm`); if (!b) { log.push('no upper arm ' + side); continue; }
+  const wp = b.getWorldPosition(new THREE.Vector3()), child = b.children.find((c) => c.isBone);
+  const cp = child.getWorldPosition(new THREE.Vector3());
+  const ang = (cp.x > wp.x ? -1 : 1) * THREE.MathUtils.degToRad(62);
+  const delta = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), ang);
+  const pw = b.parent.getWorldQuaternion(new THREE.Quaternion());
+  b.quaternion.premultiply(pw.clone().invert().multiply(delta).multiply(pw)); b.updateMatrixWorld(true);
+}
+fbx.updateMatrixWorld(true);
+const box = new THREE.Box3().setFromObject(fbx); log.push('box ' + box.min.toArray().map(x=>x.toFixed(2)) + ' / ' + box.max.toArray().map(x=>x.toFixed(2)));
+
+const glb = await new GLTFExporter().parseAsync(fbx, { binary: true, onlyVisible: false, animations: [] });
+await fetch('/__upload/rocketbox_raw.glb', { method: 'POST', body: glb });
+log.push('exported ' + (glb.byteLength / 1e6).toFixed(1) + ' MB'); window.__done = true;
+} catch (e) { log.push('ERROR ' + e.stack); window.__done = true; }
+</script>

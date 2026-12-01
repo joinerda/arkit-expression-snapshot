@@ -1,0 +1,28 @@
+<!doctype html><script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+const m = new THREE.LoadingManager(); m.setURLModifier(u => u);
+const fbx = await new FBXLoader(m).loadAsync('rocketbox/Female_Adult_02_facial.fbx');
+const out = { meshes: [], bones: 0, anims: fbx.animations.map(a => a.name + ':' + a.duration.toFixed(2)) };
+fbx.updateMatrixWorld(true);
+const box = new THREE.Box3().setFromObject(fbx); out.box = [box.min.toArray().map(v=>+v.toFixed(2)), box.max.toArray().map(v=>+v.toFixed(2))];
+out.rootScale = fbx.scale.toArray(); out.rootRot = fbx.rotation.toArray().slice(0,3);
+fbx.traverse(o => {
+  if (o.isBone) out.bones++;
+  if (o.isMesh) {
+    const g = o.geometry, mats = Array.isArray(o.material) ? o.material : [o.material];
+    const names = o.morphTargetDictionary ? Object.keys(o.morphTargetDictionary) : [];
+    let affected = 0;
+    if (g.morphAttributes.position) { const n = g.attributes.position.count, used = new Uint8Array(n);
+      for (const a of g.morphAttributes.position) for (let i = 0; i < n; i++) if (Math.abs(a.getX(i))+Math.abs(a.getY(i))+Math.abs(a.getZ(i)) > 1e-4) used[i] = 1;
+      affected = used.reduce((s, x) => s + x, 0); }
+    out.meshes.push({ name: o.name, skinned: !!o.isSkinnedMesh, verts: g.attributes.position.count, attrs: Object.keys(g.attributes), groups: g.groups.length,
+      morphRel: g.morphTargetsRelative, morphs: names.length, morphNormals: !!g.morphAttributes.normal, affected,
+      mats: mats.map(x => `${x.name}|${x.type}|map:${x.map?.name || x.map?.image?.src?.split('/').pop() || '-'}|alpha:${x.alphaMap ? 'y' : 'n'}|transp:${x.transparent}|op:${x.opacity}`),
+      sample: names.slice(0, 6), arkitLike: names.filter(n => /AK_\d\d_/.test(n)).length,
+      skeletonHead: o.skeleton ? o.skeleton.bones.filter(b => /head|neck/i.test(b.name)).map(b => b.name) : [] });
+  }
+});
+out.allMorphs = []; fbx.traverse(o=>{ if(o.morphTargetDictionary) out.allMorphs = Object.keys(o.morphTargetDictionary).map(n=>n.replace('blendShape1.','')).filter(n=>!/^AK_/.test(n)); }); window.__out = out;
+</script>
