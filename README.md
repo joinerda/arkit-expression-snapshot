@@ -1,5 +1,7 @@
 # ARKit Expression Snapshot (web)
 
+**Live:** <https://joinerda.github.io/arkit-expression-snapshot/>
+
 A browser tool for defining **ARKit facial-expression values** (the 52 standard blendshapes) for virtual
 interviewers. Take a single webcam snapshot, see it on a realistic avatar, adjust the values with sliders, and
 download the session as JSON. You can load the JSON later to keep working.

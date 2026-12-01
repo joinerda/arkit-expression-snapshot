@@ -35,12 +35,17 @@ simulation; the Unity loader and rig will be written separately.
 * `tools/tests/test_maxcmp.py`: Rocketbox ARKit morphs reach about 0.5–0.7 cm maximum displacement
   (browDown 0.55, mouthFrown 0.56, noseSneer 0.66, mouthSmile 0.51); FACS AU04 reaches 2.28 cm.
 
+## Deployed
+
+<https://joinerda.github.io/arkit-expression-snapshot/> (GitHub Pages, deploy from `main` / root).
+`tools/tests/test_live.py` loaded the live site, with all 17 files served 200 and no page errors, and completed a fake-webcam capture.
+The fine-grained token used for pushing has Contents write but not Pages permission; Pages was enabled in the repo settings.
+
 ## Not yet verified
 
 * A **real human face** on a real webcam. The detection tests used renders of the avatar, whose weak morphs give
   low scores.
 * **Safari** (cannot be automated in the build sandbox) and real-GPU frame rate and memory on the MacBook Air.
-* The live GitHub Pages URL, until the repository is pushed.
 
 ## Rebuilding the avatar
 
