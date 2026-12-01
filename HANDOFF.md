@@ -15,8 +15,10 @@ simulation; the Unity loader and rig will be written separately.
 * **Avatar: Microsoft Rocketbox Female_Adult_02**, the realistic one labelled "Rocketbox" in FacialTest. The CGTrader
   Business Woman was converted first (8.9 MB GLB) but dropped because it is stylized. Its compression script is kept
   as `tools/avatar/retired_business_woman_compress.mjs`.
-* **True ARKit shapes in the preview** with no gain. FACS sculpts are a view-only reference.
-* **Standard output:** ARKit names, 0–1 values, final values plus the raw detected values, and optional head pose
+* **No hidden preview gain.** Instead, edited values may range from −1 to 2 (format version 2), so any gain is
+  explicit and travels in the exported numbers. Detected values stay 0–1. FACS sculpts are a view-only reference.
+  The Unity loader must not clamp to 0–100.
+* **Standard output:** ARKit names, values −1..2 (standard 0–1), final values plus the raw detected values, and optional head pose
   (`docs/session-format.md`).
 
 ## Verified (headless Chromium 159, SwiftShader WebGL, fake webcam fed a rendered avatar face)
@@ -27,6 +29,9 @@ simulation; the Unity loader and rig will be written separately.
   edits after upload are saved; invalid JSON is rejected; unknown channels and out-of-range values produce warnings
   and are clamped; FaceTake import works; nothing is written to browser storage; no off-origin and no non-GET
   requests.
+* `tools/tests/test_extended.py`: 8/8. −0.5 and 1.8 are accepted and reach the morphs unchanged; entries beyond
+  −1..2 are clamped; out-of-range numbers are highlighted; JSON v2 keeps extended values exactly through download →
+  upload → download; version 1 files load without warnings.
 * `tools/tests/test_prompt.py`: loading a file, starting a new session, or leaving the page with unsaved edits
   each asks first.
 * `tools/tests/test_detect.py`: MediaPipe's Left/Right names follow the subject's own sides. A render with the

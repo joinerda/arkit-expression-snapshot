@@ -43,8 +43,9 @@ Microsoft Rocketbox `Female_Adult_02` (MIT licence), converted from `Female_Adul
 * centimetres → metres, arms lowered from the T-pose, meshopt compression.
 
 **Known limitation:** this rig's ARKit sculpts are subtle, with roughly 0.5–0.7 cm maximum displacement for browDown,
-mouthFrown, noseSneer and mouthSmile. Its FACS AU04 brow lowerer, for comparison, moves 2.3 cm. The preview
-intentionally shows the true ARKit shapes with no gain, so negative expressions look understated here. Judge
+mouthFrown, noseSneer and mouthSmile. Its FACS AU04 brow lowerer, for comparison, moves 2.3 cm. The preview applies values as they are, with no hidden
+gain. To strengthen a shape, raise its value above 1 (up to 2); the exported number then carries that gain to the
+simulation rig. Judge
 values with that in mind and confirm them on the simulation rig.
 
 ## Run locally
